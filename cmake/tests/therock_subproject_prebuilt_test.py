@@ -95,6 +95,13 @@ def write_harness(
         )
         therock_cmake_subproject_activate({main_project})
 
+        if(DECLARE_BUILD_TESTS)
+          set(THEROCK_BUILD_TESTING ON)
+          therock_cmake_subproject_build_test({main_project}
+            COMMAND "${{CMAKE_COMMAND}}" -E echo "main build tests ran"
+          )
+        endif()
+
         if(COVERAGE_TEST_WRAPPERS)
           # Avoid downloads and packaging while exercising the real wrapper
           # declarations and parent-level coverage diagnostics.
@@ -219,6 +226,28 @@ class PrebuiltRuntimeDepsTest(unittest.TestCase):
             self._stage_main_project(prebuilt=True),
             ["lib/dep.txt", "lib/main.txt"],
         )
+
+    def test_build_tests_of_a_prebuilt_subproject_are_skipped(self) -> None:
+        """`build-test-<name>` exists either way; prebuilt skips the tests.
+
+        Callers such as CI run the target by name, so it must exist when the
+        stage is imported from artifacts, where there is no build tree to test.
+        """
+        expected = {
+            False: "main build tests ran",
+            True: "Skipping build tests for sub-project main_project: "
+            "imported as prebuilt",
+        }
+        for prebuilt, message in expected.items():
+            with self.subTest(prebuilt=prebuilt):
+                self._configure_main_project(
+                    prebuilt=prebuilt, cmake_args=("-DDECLARE_BUILD_TESTS=ON",)
+                )
+                output = run(
+                    "cmake", "--build", str(self.build_dir),
+                    "--target", "build-test-main_project",
+                ).stdout  # fmt: skip
+                self.assertIn(message, output)
 
     @unittest.skipUnless(BASELINE_SUPPORTED, "BASELINE requires Linux x86-64")
     def test_prebuilt_hardening_coverage_is_reported(self) -> None:

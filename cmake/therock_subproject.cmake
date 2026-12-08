@@ -1339,9 +1339,15 @@ function(therock_cmake_subproject_build_test target_name)
   get_target_property(_stage_dir "${target_name}" THEROCK_STAGE_DIR)
 
   # Match the subproject prebuilt behavior: when the stage is imported from
-  # artifacts, there is no local build tree to test.
+  # artifacts, there is no local build tree to test. Keep the target, so callers
+  # can still run it; the build tests ran where the stage was built.
   set(_prebuilt_file "${_stage_dir}.prebuilt")
   if(EXISTS "${_prebuilt_file}")
+    add_custom_target("build-test-${target_name}"
+      COMMAND "${CMAKE_COMMAND}" -E echo
+        "Skipping build tests for sub-project ${target_name}: imported as prebuilt"
+      VERBATIM
+    )
     return()
   endif()
 
